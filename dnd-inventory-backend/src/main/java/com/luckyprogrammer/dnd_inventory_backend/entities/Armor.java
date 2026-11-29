@@ -23,5 +23,5 @@ public class Armor extends Item {
     private Integer strengthRequirement;
 
     @Column(nullable = false, name = "stealth_disadvantage")
-    private boolean stealhDisadvantage;
+    private boolean stealthDisadvantage;
 }

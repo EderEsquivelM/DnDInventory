@@ -1,5 +1,6 @@
 package com.luckyprogrammer.dnd_inventory_backend.entities;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 import org.hibernate.annotations.CreationTimestamp;
@@ -35,7 +36,7 @@ public class Item {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, length = 50)
+    @Column(nullable = false, length = 50, unique = true)
     private String name;
 
     @Column(columnDefinition = "text")
@@ -44,7 +45,8 @@ public class Item {
     @Column(nullable = false)
     private Long price;
 
-    private Integer weight;
+    @Column(precision = 6, scale = 2)
+    private BigDecimal weight;
 
     @Column(nullable = false)
     private boolean enable = true;
@@ -58,6 +60,6 @@ public class Item {
     private LocalDateTime createdAt;
 
     @UpdateTimestamp
-    @Column(name = "update_at", nullable = false)
-    private LocalDateTime updateAt;
+    @Column(name = "updated_at", nullable = false)
+    private LocalDateTime updatedAt;
 }

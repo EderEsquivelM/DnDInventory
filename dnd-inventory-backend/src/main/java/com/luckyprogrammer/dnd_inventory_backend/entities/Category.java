@@ -35,5 +35,5 @@ public class Category {
     private ItemClass itemClass;
 
     @Column(nullable = false)
-    private boolean enable;
+    private boolean enable = true;
 }

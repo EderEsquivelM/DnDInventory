@@ -1,5 +1,7 @@
 package com.luckyprogrammer.dnd_inventory_backend.entities;
 
+import org.hibernate.annotations.BatchSize;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -12,6 +14,7 @@ import lombok.Setter;
 
 @Entity
 @Table(name = "damage_types")
+@BatchSize(size = 20)
 @Getter
 @Setter
 @NoArgsConstructor
