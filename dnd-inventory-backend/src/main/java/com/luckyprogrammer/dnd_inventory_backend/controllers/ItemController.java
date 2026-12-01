@@ -1,15 +1,11 @@
 package com.luckyprogrammer.dnd_inventory_backend.controllers;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.math.BigDecimal;
+import java.net.URI;
 
 import org.springframework.data.domain.Page;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -18,15 +14,18 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import com.luckyprogrammer.dnd_inventory_backend.dtos.request.CreateItemRequest;
 import com.luckyprogrammer.dnd_inventory_backend.dtos.request.UpdateItemRequest;
 import com.luckyprogrammer.dnd_inventory_backend.dtos.response.ItemResponse;
-import com.luckyprogrammer.dnd_inventory_backend.entities.ItemClass;
+import com.luckyprogrammer.dnd_inventory_backend.entities.ItemType;
 import com.luckyprogrammer.dnd_inventory_backend.services.ItemService;
 
+import jakarta.validation.Valid;
+
 @RestController
-@RequestMapping("/dnd/v1.0.0/items")
+@RequestMapping("/dnd/v1/items")
 public class ItemController {
 
     private final ItemService itemService;
@@ -35,92 +34,88 @@ public class ItemController {
         this.itemService = itemService;
     }
 
-    @GetMapping("/{id}")
-    public ResponseEntity<?> getItemById(@PathVariable Long id) {
-
-        Optional<ItemResponse> itemResponseOptional = itemService.getItemById(id);
-
-        if (itemResponseOptional.isPresent())
-            return ResponseEntity.status(HttpStatus.OK).body(itemResponseOptional.get());
-
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-
-    }
-
-    @GetMapping("/search")
-    public ResponseEntity<?> searchPublicItems(
+    @GetMapping
+    public ResponseEntity<Page<ItemResponse>> searchPublicItems(
             @RequestParam(required = false) String name,
             @RequestParam(required = false) Long minPrice,
             @RequestParam(required = false) Long maxPrice,
-            @RequestParam(required = false) Integer weight,
+            @RequestParam(required = false) BigDecimal minWeight,
+            @RequestParam(required = false) BigDecimal maxWeight,
             @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) Long itemClassId,
+            @RequestParam(required = false) ItemType itemType,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "id") String sortBy,
             @RequestParam(defaultValue = "asc") String sortDir) {
 
-        Page<ItemResponse> items = itemService.searchPublicItems(name, minPrice, maxPrice, weight, categoryId, page,
-                size, sortBy, sortDir);
+        Page<ItemResponse> items = itemService.searchPublicItems(
+                name, minPrice, maxPrice, minWeight, maxWeight, categoryId, itemClassId, itemType,
+                page, size, sortBy, sortDir);
 
-        if (items.isEmpty())
-            return ResponseEntity.status(HttpStatus.NO_CONTENT)
-                    .body("No hay items que cumplan con los criterios de búsqueda.");
-
-        return ResponseEntity.status(HttpStatus.OK).body(items);
+        return ResponseEntity.ok(items);
     }
 
-    @PostMapping("/register")
-    public ResponseEntity<?> createItem(@RequestBody CreateItemRequest item) {
-        ItemResponse createdItem = itemService.createItem(item);
+    @GetMapping("/admin")
+    public ResponseEntity<Page<ItemResponse>> searchAdminItems(
+            @RequestParam(required = false) Boolean enable,
+            @RequestParam(required = false) String name,
+            @RequestParam(required = false) Long minPrice,
+            @RequestParam(required = false) Long maxPrice,
+            @RequestParam(required = false) BigDecimal minWeight,
+            @RequestParam(required = false) BigDecimal maxWeight,
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) Long itemClassId,
+            @RequestParam(required = false) ItemType itemType,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "id") String sortBy,
+            @RequestParam(defaultValue = "asc") String sortDir) {
 
-        return ResponseEntity.status(HttpStatus.CREATED).body(createdItem);
+        Page<ItemResponse> items = itemService.searchAdminItems(
+                enable, name, minPrice, maxPrice, minWeight, maxWeight, categoryId, itemClassId, itemType,
+                page, size, sortBy, sortDir);
+
+        return ResponseEntity.ok(items);
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<ItemResponse> getPublicItemById(@PathVariable Long id) {
+        return ResponseEntity.ok(itemService.getPublicItemById(id));
+    }
+
+    @GetMapping("/admin/{id}")
+    public ResponseEntity<ItemResponse> getAdminItemById(@PathVariable Long id) {
+        return ResponseEntity.ok(itemService.getAdminItemById(id));
+    }
+
+    @PostMapping
+    public ResponseEntity<ItemResponse> createItem(@Valid @RequestBody CreateItemRequest request) {
+        ItemResponse created = itemService.createItem(request);
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
+                .path("/{id}")
+                .buildAndExpand(created.id())
+                .toUri();
+
+        return ResponseEntity.created(location).body(created);
     }
 
     @PatchMapping("/{id}")
-    public ResponseEntity<?> updateItem(@PathVariable Long id, @RequestBody UpdateItemRequest item) {
-        Optional<ItemResponse> updatedItem = itemService.updateItem(id, item);
+    public ResponseEntity<ItemResponse> updateItem(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateItemRequest request) {
 
-        if (updatedItem.isPresent())
-            return ResponseEntity.status(HttpStatus.OK).body(updatedItem.get());
-
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        return ResponseEntity.ok(itemService.updateItem(id, request));
     }
 
     @PatchMapping("/{id}/toggle")
-    public ResponseEntity<?> toggle(@PathVariable Long id) {
-        Optional<ItemResponse> toggledItem = itemService.toggleItem(id);
-
-        if (toggledItem.isPresent())
-            return ResponseEntity.status(HttpStatus.OK).body(toggledItem.orElseThrow());
-
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+    public ResponseEntity<ItemResponse> toggleItem(@PathVariable Long id) {
+        return ResponseEntity.ok(itemService.toggleItem(id));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<?> deleteItem(@PathVariable Long id) {
-        Optional<ItemResponse> deletedItem = itemService.deleteItem(id);
-
-        if (deletedItem.isPresent())
-            return ResponseEntity.status(HttpStatus.OK).body(deletedItem.orElseThrow());
-
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-    }
-
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<?> handleValidationExceptions(IllegalArgumentException ex) {
-        Map<String, String> errorResponse = new HashMap<>();
-        errorResponse.put("error", ex.getMessage());
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
-    }
-
-    @GetMapping("/classes")
-    ResponseEntity<?> getAllItemClasses() {
-        List<ItemClass> itemClasses = itemService.getAllItemClasses();
-
-        if (itemClasses.isEmpty())
-            return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
-
-        return ResponseEntity.status(HttpStatus.OK).body(itemClasses);
-
+    public ResponseEntity<Void> deleteItem(@PathVariable Long id) {
+        itemService.deleteItem(id);
+        return ResponseEntity.noContent().build();
     }
 }
