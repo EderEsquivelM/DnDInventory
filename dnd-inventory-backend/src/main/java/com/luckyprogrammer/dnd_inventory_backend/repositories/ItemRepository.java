@@ -4,32 +4,27 @@ import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
 import com.luckyprogrammer.dnd_inventory_backend.entities.Item;
 
-public interface ItemRepository extends JpaRepository<Item, Long> {
+public interface ItemRepository extends JpaRepository<Item, Long>, JpaSpecificationExecutor<Item> {
 
-        Optional<Item> findById(Long id);
+    @Override
+    @EntityGraph(attributePaths = "category")
+    Optional<Item> findById(Long id);
 
-        boolean existsByName(String name);
+    @Override
+    @EntityGraph(attributePaths = "category")
+    Page<Item> findAll(Specification<Item> spec, Pageable pageable);
 
-        @Query("SELECT i FROM Item i WHERE " +
-                        "(:enable IS NULL OR i.enable = :enable) AND " +
-                        "(:name IS NULL OR i.name LIKE %:name%) AND " +
-                        "(:minPrice IS NULL OR i.price >= :minPrice) AND " +
-                        "(:maxPrice IS NULL OR i.price <= :maxPrice) AND " +
-                        "(:weight IS NULL OR i.weight = :weight) AND " +
-                        "(:categoryId IS NULL OR i.category.id = :categoryId)")
-        Page<Item> searchItems(
-                        @Param("enable") Boolean enable,
-                        @Param("name") String name,
-                        @Param("minPrice") Long minPrice,
-                        @Param("maxPrice") Long maxPrice,
-                        @Param("weight") Integer weight,
-                        @Param("categoryId") Long categoryId,
-                        Pageable pageable);
+    boolean existsByNameIgnoreCase(String name);
 
+    boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);
+
+    @EntityGraph(attributePaths = "category")
+    Optional<Item> findByIdAndEnableTrue(Long id);
 }
