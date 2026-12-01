@@ -1,7 +1,7 @@
 package com.luckyprogrammer.dnd_inventory_backend.services;
 
-import java.util.List;
-import java.util.Optional;
+import java.math.BigDecimal;
+import java.util.Set;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -13,35 +13,53 @@ import org.springframework.transaction.annotation.Transactional;
 import com.luckyprogrammer.dnd_inventory_backend.dtos.request.CreateItemRequest;
 import com.luckyprogrammer.dnd_inventory_backend.dtos.request.UpdateItemRequest;
 import com.luckyprogrammer.dnd_inventory_backend.dtos.response.ItemResponse;
+import com.luckyprogrammer.dnd_inventory_backend.entities.Category;
+import com.luckyprogrammer.dnd_inventory_backend.entities.DamageType;
 import com.luckyprogrammer.dnd_inventory_backend.entities.Item;
-import com.luckyprogrammer.dnd_inventory_backend.entities.ItemClass;
+import com.luckyprogrammer.dnd_inventory_backend.entities.ItemType;
+import com.luckyprogrammer.dnd_inventory_backend.exceptions.DuplicateResourceException;
+import com.luckyprogrammer.dnd_inventory_backend.exceptions.InvalidOperationException;
+import com.luckyprogrammer.dnd_inventory_backend.exceptions.ResourceNotFoundException;
 import com.luckyprogrammer.dnd_inventory_backend.mappers.ItemMapper;
-import com.luckyprogrammer.dnd_inventory_backend.repositories.ItemClassRepository;
+import com.luckyprogrammer.dnd_inventory_backend.repositories.CategoryRepository;
+import com.luckyprogrammer.dnd_inventory_backend.repositories.DamageTypeRepository;
 import com.luckyprogrammer.dnd_inventory_backend.repositories.ItemRepository;
+import com.luckyprogrammer.dnd_inventory_backend.specifications.ItemSpecifications;
 
 @Service
 public class ItemService {
 
-    private final ItemRepository itemRepository;
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
+            "id", "name", "price", "weight", "createdAt", "updatedAt");
+    private static final int MAX_PAGE_SIZE = 100;
 
+    private final ItemRepository itemRepository;
+    private final CategoryRepository categoryRepository;
+    private final DamageTypeRepository damageTypeRepository;
     private final ItemMapper itemMapper;
 
-    private final ItemClassRepository itemClassRepository;
-
-    public ItemService(ItemRepository itemRepository, ItemMapper itemMapper, ItemClassRepository itemClassRepository) {
+    public ItemService(
+            ItemRepository itemRepository,
+            CategoryRepository categoryRepository,
+            DamageTypeRepository damageTypeRepository,
+            ItemMapper itemMapper) {
         this.itemRepository = itemRepository;
+        this.categoryRepository = categoryRepository;
+        this.damageTypeRepository = damageTypeRepository;
         this.itemMapper = itemMapper;
-        this.itemClassRepository = itemClassRepository;
     }
 
     @Transactional(readOnly = true)
-    public Optional<ItemResponse> getItemById(Long id) {
-        Optional<Item> itemOptional = itemRepository.findById(id);
+    public ItemResponse getPublicItemById(Long id) {
+        Item item = itemRepository.findByIdAndEnableTrue(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Ítem", id));
+        return itemMapper.toResponse(item);
+    }
 
-        if (itemOptional.isPresent())
-            return Optional.of(itemMapper.toResponse(itemOptional.orElseThrow()));
-
-        return Optional.empty();
+    @Transactional(readOnly = true)
+    public ItemResponse getAdminItemById(Long id) {
+        Item item = findItemOrThrow(id);
+        return itemMapper.toResponse(item);
     }
 
     @Transactional(readOnly = true)
@@ -49,25 +67,25 @@ public class ItemService {
             String name,
             Long minPrice,
             Long maxPrice,
-            Integer weight,
+            BigDecimal minWeight,
+            BigDecimal maxWeight,
             Long categoryId,
+            Long itemClassId,
+            ItemType itemType,
             int page,
             int size,
             String sortBy,
             String sortDir) {
 
-        Sort.Direction direction = sortDir.equalsIgnoreCase("desc")
-                ? Sort.Direction.DESC
-                : Sort.Direction.ASC;
+        validateRanges(minPrice, maxPrice, minWeight, maxWeight);
+        Pageable pageable = buildPageable(page, size, sortBy, sortDir);
+        Class<? extends Item> subtype = itemType != null ? itemType.getEntityClass() : null;
 
-        Pageable pageable = PageRequest.of(page, size, Sort.by(direction, sortBy));
-
-        Page<Item> items = itemRepository.searchItems(true, name, minPrice, maxPrice, weight, categoryId, pageable);
-
-        if (!items.isEmpty())
-            return items.map(item -> itemMapper.toResponse(item));
-
-        return Page.empty();
+        return itemRepository.findAll(
+                ItemSpecifications.withFilters(
+                        true, name, minPrice, maxPrice, minWeight, maxWeight, categoryId, itemClassId, subtype),
+                pageable)
+                .map(itemMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
@@ -76,79 +94,136 @@ public class ItemService {
             String name,
             Long minPrice,
             Long maxPrice,
-            Integer weight,
+            BigDecimal minWeight,
+            BigDecimal maxWeight,
             Long categoryId,
+            Long itemClassId,
+            ItemType itemType,
             int page,
             int size,
             String sortBy,
             String sortDir) {
 
-        Sort.Direction direction = sortDir.equalsIgnoreCase("desc")
-                ? Sort.Direction.DESC
-                : Sort.Direction.ASC;
+        validateRanges(minPrice, maxPrice, minWeight, maxWeight);
+        Pageable pageable = buildPageable(page, size, sortBy, sortDir);
+        Class<? extends Item> subtype = itemType != null ? itemType.getEntityClass() : null;
 
-        Pageable pageable = PageRequest.of(page, size, Sort.by(direction, sortBy));
-
-        Page<Item> items = itemRepository.searchItems(enable, name, minPrice, maxPrice, weight, categoryId, pageable);
-
-        if (!items.isEmpty())
-            return items.map(item -> itemMapper.toResponse(item));
-
-        return Page.empty();
+        return itemRepository.findAll(
+                ItemSpecifications.withFilters(
+                        enable, name, minPrice, maxPrice, minWeight, maxWeight, categoryId, itemClassId, subtype),
+                pageable)
+                .map(itemMapper::toResponse);
     }
 
     @Transactional
-    public ItemResponse createItem(CreateItemRequest item) {
-        if (itemRepository.existsByName(item.name())) {
-            throw new IllegalArgumentException("Item con el nombre " + item.name() + " esta en uso.");
+    public ItemResponse createItem(CreateItemRequest request) {
+        String normalizedName = request.name().trim();
+        if (itemRepository.existsByNameIgnoreCase(normalizedName)) {
+            throw new DuplicateResourceException("Ya existe un ítem con el nombre '" + normalizedName + "'.");
         }
 
-        return itemMapper.toResponse(
-                itemRepository.save(itemMapper.createItem(item)));
+        Category category = findCategoryOrThrow(request.categoryId());
+        DamageType damageType = resolveDamageTypeForCreate(request);
+
+        Item item = itemMapper.toEntity(request, category, damageType);
+        return itemMapper.toResponse(itemRepository.save(item));
     }
 
     @Transactional
-    public Optional<ItemResponse> updateItem(Long id, UpdateItemRequest item) {
-        if (itemRepository.existsByName(item.name())) {
-            throw new IllegalArgumentException("Item con el nombre " + item.name() + " esta en uso.");
+    public ItemResponse updateItem(Long id, UpdateItemRequest request) {
+        Item existing = findItemOrThrow(id);
+
+        if (request.name() != null) {
+            String normalizedName = request.name().trim();
+            if (itemRepository.existsByNameIgnoreCaseAndIdNot(normalizedName, id)) {
+                throw new DuplicateResourceException("Ya existe un ítem con el nombre '" + normalizedName + "'.");
+            }
         }
 
-        Optional<Item> itemOptional = itemRepository.findById(id);
+        Category newCategory = request.categoryId() != null
+                ? findCategoryOrThrow(request.categoryId())
+                : null;
+        DamageType newDamageType = resolveDamageTypeForUpdate(request);
 
-        if (itemOptional.isPresent())
-            return Optional.of(itemMapper.toResponse(
-                    itemRepository.save(itemMapper.updateItem(
-                            item, itemOptional.orElseThrow()))));
-
-        return Optional.empty();
+        itemMapper.updateEntity(existing, request, newCategory, newDamageType);
+        return itemMapper.toResponse(itemRepository.save(existing));
     }
 
     @Transactional
-    public Optional<ItemResponse> toggleItem(Long id) {
-        Optional<Item> itemOptional = itemRepository.findById(id);
-
-        if (itemOptional.isPresent()) {
-            itemOptional.get().setEnable(!itemOptional.get().isEnable());
-            return Optional.of(itemMapper.toResponse(
-                    itemRepository.save(itemOptional.orElseThrow())));
-        }
-
-        return Optional.empty();
+    public ItemResponse toggleItem(Long id) {
+        Item existing = findItemOrThrow(id);
+        existing.setEnable(!existing.isEnable());
+        return itemMapper.toResponse(itemRepository.save(existing));
     }
 
     @Transactional
-    public Optional<ItemResponse> deleteItem(Long id) {
-        Optional<Item> itemOptional = itemRepository.findById(id);
-
-        if (itemOptional.isPresent()) {
-            itemRepository.delete(itemOptional.orElseThrow());
-            return Optional.of(itemMapper.toResponse(itemOptional.orElseThrow()));
-        }
-
-        return Optional.empty();
+    public void deleteItem(Long id) {
+        Item existing = findItemOrThrow(id);
+        itemRepository.delete(existing);
     }
 
-    public List<ItemClass> getAllItemClasses() {
-        return itemClassRepository.findAll();
+    private Item findItemOrThrow(Long id) {
+        return itemRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Ítem", id));
+    }
+
+    private Category findCategoryOrThrow(Long categoryId) {
+        return categoryRepository.findById(categoryId)
+                .orElseThrow(() -> new ResourceNotFoundException("Categoría", categoryId));
+    }
+
+    private DamageType resolveDamageTypeForCreate(CreateItemRequest request) {
+        if (request instanceof CreateItemRequest.Weapon weaponReq && weaponReq.damageTypeId() != null) {
+            return findDamageTypeOrThrow(weaponReq.damageTypeId());
+        }
+        return null;
+    }
+
+    private DamageType resolveDamageTypeForUpdate(UpdateItemRequest request) {
+        if (request instanceof UpdateItemRequest.Weapon weaponReq && weaponReq.damageTypeId() != null) {
+            return findDamageTypeOrThrow(weaponReq.damageTypeId());
+        }
+        return null;
+    }
+
+    private DamageType findDamageTypeOrThrow(Long damageTypeId) {
+        return damageTypeRepository.findById(damageTypeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Tipo de daño", damageTypeId));
+    }
+
+    private void validateRanges(Long minPrice, Long maxPrice, BigDecimal minWeight, BigDecimal maxWeight) {
+        if (minPrice != null && maxPrice != null && minPrice > maxPrice) {
+            throw new InvalidOperationException("El precio mínimo no puede ser mayor que el precio máximo.");
+        }
+        if (minWeight != null && maxWeight != null && minWeight.compareTo(maxWeight) > 0) {
+            throw new InvalidOperationException("El peso mínimo no puede ser mayor que el peso máximo.");
+        }
+    }
+
+    private Pageable buildPageable(int page, int size, String sortBy, String sortDir) {
+        if (page < 0) {
+            throw new InvalidOperationException("El número de página no puede ser negativo.");
+        }
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw new InvalidOperationException("El tamaño de página debe estar entre 1 y " + MAX_PAGE_SIZE + ".");
+        }
+        if (!ALLOWED_SORT_FIELDS.contains(sortBy)) {
+            throw new InvalidOperationException(
+                    "Campo de ordenamiento inválido: '" + sortBy + "'. Permitidos: " + ALLOWED_SORT_FIELDS);
+        }
+
+        Sort.Direction direction = parseSortDirection(sortDir);
+        return PageRequest.of(page, size, Sort.by(direction, sortBy));
+    }
+
+    private Sort.Direction parseSortDirection(String sortDir) {
+        if ("asc".equalsIgnoreCase(sortDir)) {
+            return Sort.Direction.ASC;
+        }
+        if ("desc".equalsIgnoreCase(sortDir)) {
+            return Sort.Direction.DESC;
+        }
+        throw new InvalidOperationException(
+                "Dirección de ordenamiento inválida: '" + sortDir + "'. Usa 'asc' o 'desc'.");
     }
 }
