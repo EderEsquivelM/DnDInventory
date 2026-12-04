@@ -1,5 +1,7 @@
 package com.luckyprogrammer.dnd_inventory_backend.mappers;
 
+import java.util.ArrayList;
+
 import org.hibernate.Hibernate;
 import org.springframework.stereotype.Component;
 
@@ -13,7 +15,9 @@ import com.luckyprogrammer.dnd_inventory_backend.entities.DamageType;
 import com.luckyprogrammer.dnd_inventory_backend.entities.Item;
 import com.luckyprogrammer.dnd_inventory_backend.entities.TravelOption;
 import com.luckyprogrammer.dnd_inventory_backend.entities.Weapon;
-import com.luckyprogrammer.dnd_inventory_backend.exceptions.InvalidOperationException;
+
+import java.util.List;
+import java.util.Objects;
 
 @Component
 public class ItemMapper {
@@ -111,64 +115,109 @@ public class ItemMapper {
         };
     }
 
-    public void updateEntity(
-            Item existingItem,
+    public List<String> updateEntity(
+            Item existing,
             UpdateItemRequest request,
             Category newCategory,
             DamageType newDamageType) {
 
-        Item target = (Item) Hibernate.unproxy(existingItem);
+        Item target = (Item) Hibernate.unproxy(existing);
+        List<String> changes = new ArrayList<>();
 
-        switch (request) {
-            case UpdateItemRequest.General req -> {
-                if (target.getClass() != Item.class) {
-                    throw typeMismatchException(target, "GENERAL");
-                }
-                applyBaseUpdate(target, req, newCategory);
-            }
-            case UpdateItemRequest.Weapon req -> {
-                if (!(target instanceof Weapon weapon)) {
-                    throw typeMismatchException(target, "WEAPON");
-                }
-                applyBaseUpdate(weapon, req, newCategory);
-                if (req.damageDice() != null) {
-                    weapon.setDamageDice(req.damageDice().trim());
-                }
-                if (newDamageType != null) {
-                    weapon.setDamageType(newDamageType);
-                }
-                if (req.properties() != null) {
-                    weapon.setProperties(trimToNull(req.properties()));
-                }
-            }
-            case UpdateItemRequest.Armor req -> {
-                if (!(target instanceof Armor armor)) {
-                    throw typeMismatchException(target, "ARMOR");
-                }
-                applyBaseUpdate(armor, req, newCategory);
-                if (req.armorClass() != null) {
-                    armor.setArmorClass(req.armorClass());
-                }
-                if (req.strengthRequirement() != null) {
-                    armor.setStrengthRequirement(req.strengthRequirement());
-                }
-                if (req.stealthDisadvantage() != null) {
-                    armor.setStealthDisadvantage(req.stealthDisadvantage());
-                }
-            }
-            case UpdateItemRequest.TravelOption req -> {
-                if (!(target instanceof TravelOption travel)) {
-                    throw typeMismatchException(target, "TRAVEL_OPTION");
-                }
-                applyBaseUpdate(travel, req, newCategory);
-                if (req.speed() != null) {
-                    travel.setSpeed(trimToNull(req.speed()));
-                }
-                if (req.carryingCapacity() != null) {
-                    travel.setCarryingCapacity(req.carryingCapacity());
-                }
+        // Campos comunes de Item
+        if (request.name() != null) {
+            String normalizedName = request.name().trim();
+            if (!Objects.equals(normalizedName, target.getName())) {
+                target.setName(normalizedName);
+                changes.add("name");
             }
         }
+
+        if (request.description() != null) {
+            String normalizedDescription = trimToNull(request.description());
+            if (!Objects.equals(normalizedDescription, target.getDescription())) {
+                target.setDescription(normalizedDescription);
+                changes.add("description");
+            }
+        }
+
+        if (request.price() != null && !Objects.equals(request.price(), target.getPrice())) {
+            target.setPrice(request.price());
+            changes.add("price");
+        }
+
+        if (request.weight() != null
+                && (target.getWeight() == null || target.getWeight().compareTo(request.weight()) != 0)) {
+            target.setWeight(request.weight());
+            changes.add("weight");
+        }
+
+        if (newCategory != null
+                && (target.getCategory() == null
+                        || !Objects.equals(newCategory.getId(), target.getCategory().getId()))) {
+            target.setCategory(newCategory);
+            changes.add("categoryId=" + newCategory.getId());
+        }
+
+        // Campos específicos por subtipo
+        if (target instanceof Weapon weapon && request instanceof UpdateItemRequest.Weapon weaponReq) {
+            if (weaponReq.damageDice() != null) {
+                String normalizedDice = weaponReq.damageDice().trim();
+                if (!Objects.equals(normalizedDice, weapon.getDamageDice())) {
+                    weapon.setDamageDice(normalizedDice);
+                    changes.add("damageDice");
+                }
+            }
+
+            if (newDamageType != null
+                    && (weapon.getDamageType() == null
+                            || !Objects.equals(newDamageType.getId(), weapon.getDamageType().getId()))) {
+                weapon.setDamageType(newDamageType);
+                changes.add("damageTypeId=" + newDamageType.getId());
+            }
+
+            if (weaponReq.properties() != null) {
+                String normalizedProperties = trimToNull(weaponReq.properties());
+                if (!Objects.equals(normalizedProperties, weapon.getProperties())) {
+                    weapon.setProperties(normalizedProperties);
+                    changes.add("properties");
+                }
+            }
+        } else if (target instanceof Armor armor && request instanceof UpdateItemRequest.Armor armorReq) {
+            if (armorReq.armorClass() != null && !Objects.equals(armorReq.armorClass(), armor.getArmorClass())) {
+                armor.setArmorClass(armorReq.armorClass());
+                changes.add("armorClass");
+            }
+
+            if (armorReq.strengthRequirement() != null
+                    && !Objects.equals(armorReq.strengthRequirement(), armor.getStrengthRequirement())) {
+                armor.setStrengthRequirement(armorReq.strengthRequirement());
+                changes.add("strengthRequirement");
+            }
+
+            if (armorReq.stealthDisadvantage() != null
+                    && !Objects.equals(armorReq.stealthDisadvantage(), armor.isStealthDisadvantage())) {
+                armor.setStealthDisadvantage(armorReq.stealthDisadvantage());
+                changes.add("stealthDisadvantage");
+            }
+        } else if (target instanceof TravelOption travel
+                && request instanceof UpdateItemRequest.TravelOption travelReq) {
+            if (travelReq.speed() != null) {
+                String normalizedSpeed = trimToNull(travelReq.speed());
+                if (!Objects.equals(normalizedSpeed, travel.getSpeed())) {
+                    travel.setSpeed(normalizedSpeed);
+                    changes.add("speed");
+                }
+            }
+
+            if (travelReq.carryingCapacity() != null
+                    && !Objects.equals(travelReq.carryingCapacity(), travel.getCarryingCapacity())) {
+                travel.setCarryingCapacity(travelReq.carryingCapacity());
+                changes.add("carryingCapacity");
+            }
+        }
+
+        return changes;
     }
 
     private void applyBaseCreate(Item item, CreateItemRequest request, Category category) {
@@ -177,39 +226,6 @@ public class ItemMapper {
         item.setPrice(request.price());
         item.setWeight(request.weight());
         item.setCategory(category);
-    }
-
-    private void applyBaseUpdate(Item item, UpdateItemRequest request, Category newCategory) {
-        if (request.name() != null) {
-            item.setName(request.name().trim());
-        }
-        if (request.description() != null) {
-            item.setDescription(trimToNull(request.description()));
-        }
-        if (request.price() != null) {
-            item.setPrice(request.price());
-        }
-        if (request.weight() != null) {
-            item.setWeight(request.weight());
-        }
-        if (newCategory != null) {
-            item.setCategory(newCategory);
-        }
-    }
-
-    private InvalidOperationException typeMismatchException(Item existingItem, String requestedType) {
-        return new InvalidOperationException(
-                "No se puede actualizar un ítem de tipo " + resolveItemType(existingItem)
-                        + " con una petición de tipo " + requestedType + ".");
-    }
-
-    private String resolveItemType(Item item) {
-        return switch (item) {
-            case Weapon _ -> "WEAPON";
-            case Armor _ -> "ARMOR";
-            case TravelOption _ -> "TRAVEL_OPTION";
-            default -> "GENERAL";
-        };
     }
 
     private String trimToNull(String value) {

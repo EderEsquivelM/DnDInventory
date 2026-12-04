@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import com.luckyprogrammer.dnd_inventory_backend.enums.ItemType;
 
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -31,6 +32,8 @@ public sealed interface UpdateItemRequest {
     BigDecimal weight();
     Long categoryId();
 
+    ItemType targetType();
+
     record General(
             @Size(max = 50, message = "El nombre no puede superar los 50 caracteres")
             @Pattern(regexp = ".*\\S.*", message = "El nombre no puede estar en blanco")
@@ -48,6 +51,10 @@ public sealed interface UpdateItemRequest {
             @Positive(message = "El id de categoría debe ser positivo")
             Long categoryId
     ) implements UpdateItemRequest {
+       @Override
+        public ItemType targetType() {
+            return ItemType.GENERAL;
+        }
     }
 
     record Weapon(
@@ -76,6 +83,10 @@ public sealed interface UpdateItemRequest {
 
             String properties
     ) implements UpdateItemRequest {
+        @Override
+        public ItemType targetType() {
+            return ItemType.WEAPON;
+        }
     }
 
     record Armor(
@@ -103,6 +114,10 @@ public sealed interface UpdateItemRequest {
 
             Boolean stealthDisadvantage
     ) implements UpdateItemRequest {
+        @Override
+        public ItemType targetType() {
+            return ItemType.ARMOR;
+        }
     }
 
     record TravelOption(
@@ -128,5 +143,11 @@ public sealed interface UpdateItemRequest {
             @PositiveOrZero(message = "La capacidad de carga no puede ser negativa")
             Integer carryingCapacity
     ) implements UpdateItemRequest {
+        @Override
+        public ItemType targetType() {
+            return ItemType.TRAVEL_OPTION;
+        }
     }
+
+    
 }

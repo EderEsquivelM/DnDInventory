@@ -14,17 +14,19 @@ import com.luckyprogrammer.dnd_inventory_backend.entities.Item;
 public interface ItemRepository extends JpaRepository<Item, Long>, JpaSpecificationExecutor<Item> {
 
     @Override
-    @EntityGraph(attributePaths = "category")
-    Optional<Item> findById(Long id);
+    @EntityGraph(attributePaths = { "category", "category.itemClass" })
+    Page<Item> findAll(Specification<Item> spec, Pageable pageable);
 
     @Override
-    @EntityGraph(attributePaths = "category")
-    Page<Item> findAll(Specification<Item> spec, Pageable pageable);
+    @EntityGraph(attributePaths = { "category", "category.itemClass" })
+    Optional<Item> findById(Long id);
+
+    @EntityGraph(attributePaths = { "category", "category.itemClass" })
+    Optional<Item> findByIdAndEnableTrueAndCategoryEnableTrue(Long id);
 
     boolean existsByNameIgnoreCase(String name);
 
     boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);
 
-    @EntityGraph(attributePaths = "category")
-    Optional<Item> findByIdAndEnableTrue(Long id);
+    long countByCategoryId(Long categoryId);
 }

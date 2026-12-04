@@ -19,7 +19,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import com.luckyprogrammer.dnd_inventory_backend.dtos.request.CreateItemRequest;
 import com.luckyprogrammer.dnd_inventory_backend.dtos.request.UpdateItemRequest;
 import com.luckyprogrammer.dnd_inventory_backend.dtos.response.ItemResponse;
-import com.luckyprogrammer.dnd_inventory_backend.entities.ItemType;
+import com.luckyprogrammer.dnd_inventory_backend.enums.ItemType;
 import com.luckyprogrammer.dnd_inventory_backend.services.ItemService;
 
 import jakarta.validation.Valid;
