@@ -63,7 +63,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PATCH, "/dnd/v1/items/**", "/dnd/v1/categories/**")
                                 .hasAnyRole("USER", "ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/dnd/v1/items/**", "/dnd/v1/categories/**")
-                                .hasAnyRole("USER", "ADMIN")
+                                .hasAnyRole("ADMIN")
 
                         // 5. Perfil propio (cualquier usuario autenticado)
                         .requestMatchers("/dnd/v1/users/me", "/dnd/v1/users/me/**")
