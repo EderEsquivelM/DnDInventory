@@ -1,5 +1,7 @@
 package com.luckyprogrammer.dnd_inventory_backend.mappers;
 
+import java.util.ArrayList;
+
 import org.springframework.stereotype.Component;
 
 import com.luckyprogrammer.dnd_inventory_backend.dtos.request.CreateCategoryRequest;
@@ -7,6 +9,8 @@ import com.luckyprogrammer.dnd_inventory_backend.dtos.request.UpdateCategoryRequ
 import com.luckyprogrammer.dnd_inventory_backend.dtos.response.CategoryResponse;
 import com.luckyprogrammer.dnd_inventory_backend.entities.Category;
 import com.luckyprogrammer.dnd_inventory_backend.entities.ItemClass;
+import java.util.List;
+import java.util.Objects;
 
 @Component
 public class CategoryMapper {
@@ -35,12 +39,34 @@ public class CategoryMapper {
         return category;
     }
 
-    public void updateEntity(Category existingCategory, UpdateCategoryRequest request, ItemClass newItemClass) {
+    public List<String> updateEntity(
+            Category existing,
+            UpdateCategoryRequest request,
+            ItemClass newItemClass) {
+
+        List<String> changes = new ArrayList<>();
+
         if (request.name() != null) {
-            existingCategory.setName(request.name().trim());
+            String normalizedName = request.name().trim();
+            if (!Objects.equals(normalizedName, existing.getName())) {
+                existing.setName(normalizedName);
+                changes.add("name");
+            }
         }
-        if (newItemClass != null) {
-            existingCategory.setItemClass(newItemClass);
+
+        // Si UpdateCategoryRequest tiene description u otros campos, aplica el mismo
+        // bloque:
+        // if (request.description() != null && !Objects.equals(request.description(),
+        // existing.getDescription())) {
+        // existing.setDescription(request.description());
+        // changes.add("description");
+        // }
+
+        if (newItemClass != null && !Objects.equals(newItemClass.getId(), existing.getItemClass().getId())) {
+            existing.setItemClass(newItemClass);
+            changes.add("itemClassId=" + newItemClass.getId());
         }
+
+        return changes;
     }
 }

@@ -15,16 +15,16 @@ public interface CategoryRepository extends JpaRepository<Category, Long>, JpaSp
 
     @Override
     @EntityGraph(attributePaths = "itemClass")
-    Optional<Category> findById(Long id);
+    Page<Category> findAll(Specification<Category> spec, Pageable pageable);
 
     @Override
     @EntityGraph(attributePaths = "itemClass")
-    Page<Category> findAll(Specification<Category> spec, Pageable pageable);
+    Optional<Category> findById(Long id);
+
+    @EntityGraph(attributePaths = "itemClass")
+    Optional<Category> findByIdAndEnableTrue(Long id);
 
     boolean existsByNameIgnoreCase(String name);
 
     boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);
-
-    @EntityGraph(attributePaths = "itemClass")
-    Optional<Category> findByIdAndEnableTrue(Long id);
 }
