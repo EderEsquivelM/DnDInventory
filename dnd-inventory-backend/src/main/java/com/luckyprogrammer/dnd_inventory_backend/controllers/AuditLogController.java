@@ -15,6 +15,10 @@ import com.luckyprogrammer.dnd_inventory_backend.dtos.response.AuditLogResponse;
 import com.luckyprogrammer.dnd_inventory_backend.enums.AuditOperation;
 import com.luckyprogrammer.dnd_inventory_backend.services.AuditLogService;
 
+import io.swagger.v3.oas.annotations.Hidden;
+
+
+@Hidden
 @RestController
 @RequestMapping("/dnd/v1/audit-logs")
 public class AuditLogController {

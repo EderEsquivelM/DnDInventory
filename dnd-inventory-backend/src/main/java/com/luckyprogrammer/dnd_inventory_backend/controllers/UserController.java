@@ -21,8 +21,10 @@ import com.luckyprogrammer.dnd_inventory_backend.enums.Role;
 import com.luckyprogrammer.dnd_inventory_backend.security.SecurityUser;
 import com.luckyprogrammer.dnd_inventory_backend.services.UserService;
 
+import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;
 
+@Hidden
 @RestController
 @RequestMapping("/dnd/v1/users")
 public class UserController {

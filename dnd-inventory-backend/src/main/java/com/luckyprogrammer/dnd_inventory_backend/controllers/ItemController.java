@@ -22,6 +22,7 @@ import com.luckyprogrammer.dnd_inventory_backend.dtos.response.ItemResponse;
 import com.luckyprogrammer.dnd_inventory_backend.enums.ItemType;
 import com.luckyprogrammer.dnd_inventory_backend.services.ItemService;
 
+import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;
 
 @RestController
@@ -56,6 +57,7 @@ public class ItemController {
         return ResponseEntity.ok(items);
     }
 
+    @Hidden
     @GetMapping("/admin")
     public ResponseEntity<Page<ItemResponse>> searchAdminItems(
             @RequestParam(required = false) Boolean enable,
@@ -84,11 +86,13 @@ public class ItemController {
         return ResponseEntity.ok(itemService.getPublicItemById(id));
     }
 
+    @Hidden
     @GetMapping("/admin/{id}")
     public ResponseEntity<ItemResponse> getAdminItemById(@PathVariable Long id) {
         return ResponseEntity.ok(itemService.getAdminItemById(id));
     }
 
+    @Hidden
     @PostMapping
     public ResponseEntity<ItemResponse> createItem(@Valid @RequestBody CreateItemRequest request) {
         ItemResponse created = itemService.createItem(request);
@@ -100,6 +104,7 @@ public class ItemController {
         return ResponseEntity.created(location).body(created);
     }
 
+    @Hidden
     @PatchMapping("/{id}")
     public ResponseEntity<ItemResponse> updateItem(
             @PathVariable Long id,
@@ -108,11 +113,13 @@ public class ItemController {
         return ResponseEntity.ok(itemService.updateItem(id, request));
     }
 
+    @Hidden
     @PatchMapping("/{id}/toggle")
     public ResponseEntity<ItemResponse> toggleItem(@PathVariable Long id) {
         return ResponseEntity.ok(itemService.toggleItem(id));
     }
 
+    @Hidden
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteItem(@PathVariable Long id) {
         itemService.deleteItem(id);

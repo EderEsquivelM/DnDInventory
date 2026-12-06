@@ -72,7 +72,12 @@ public class SecurityConfig {
                         // 6. Administración general y auditoría (solo ADMIN)
                         .requestMatchers("/dnd/v1/users", "/dnd/v1/users/**").hasRole("ADMIN")
                         .requestMatchers("/dnd/v1/audit-logs", "/dnd/v1/audit-logs/**").hasRole("ADMIN")
-
+                        
+                        .requestMatchers(
+                                        "/v3/api-docs/**",
+                                        "/swagger-ui/**",
+                                        "/swagger-ui.html").permitAll()
+                                        
                         // 7. Cualquier otra ruta requiere autenticación
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)

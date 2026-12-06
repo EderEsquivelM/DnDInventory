@@ -10,8 +10,9 @@ import com.luckyprogrammer.dnd_inventory_backend.dtos.request.LoginRequest;
 import com.luckyprogrammer.dnd_inventory_backend.dtos.response.AuthResponse;
 import com.luckyprogrammer.dnd_inventory_backend.services.AuthService;
 
+import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;
-
+@Hidden
 @RestController
 @RequestMapping("/dnd/v1/auth")
 public class AuthController {
