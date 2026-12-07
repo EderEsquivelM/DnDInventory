@@ -20,6 +20,7 @@ import com.luckyprogrammer.dnd_inventory_backend.dtos.request.UpdateCategoryRequ
 import com.luckyprogrammer.dnd_inventory_backend.dtos.response.CategoryResponse;
 import com.luckyprogrammer.dnd_inventory_backend.services.CategoryService;
 
+import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;
 
 @RestController
@@ -45,6 +46,7 @@ public class CategoryController {
                 categoryService.searchPublicCategories(name, itemClassId, page, size, sortBy, sortDir));
     }
 
+    @Hidden
     @GetMapping("/admin")
     public ResponseEntity<Page<CategoryResponse>> searchAdminCategories(
             @RequestParam(required = false) String name,
@@ -64,11 +66,13 @@ public class CategoryController {
         return ResponseEntity.ok(categoryService.getPublicCategoryById(id));
     }
 
+    @Hidden
     @GetMapping("/admin/{id}")
     public ResponseEntity<CategoryResponse> getAdminCategoryById(@PathVariable Long id) {
         return ResponseEntity.ok(categoryService.getAdminCategoryById(id));
     }
 
+    @Hidden
     @PostMapping
     public ResponseEntity<CategoryResponse> createCategory(@Valid @RequestBody CreateCategoryRequest request) {
         CategoryResponse created = categoryService.createCategory(request);
@@ -80,6 +84,7 @@ public class CategoryController {
         return ResponseEntity.created(location).body(created);
     }
 
+    @Hidden
     @PatchMapping("/{id}")
     public ResponseEntity<CategoryResponse> updateCategory(
             @PathVariable Long id,
@@ -88,11 +93,13 @@ public class CategoryController {
         return ResponseEntity.ok(categoryService.updateCategory(id, request));
     }
 
+    @Hidden
     @PatchMapping("/{id}/toggle")
     public ResponseEntity<CategoryResponse> toggleCategory(@PathVariable Long id) {
         return ResponseEntity.ok(categoryService.toggleCategory(id));
     }
 
+    @Hidden
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteCategory(@PathVariable Long id) {
         categoryService.deleteCategory(id);

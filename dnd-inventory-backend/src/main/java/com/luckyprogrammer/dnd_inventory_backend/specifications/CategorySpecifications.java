@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.data.jpa.domain.Specification;
 
 import com.luckyprogrammer.dnd_inventory_backend.entities.Category;
+import com.luckyprogrammer.dnd_inventory_backend.utils.SpecificationUtils;
 
 import jakarta.persistence.criteria.Predicate;
 
@@ -19,8 +20,7 @@ public final class CategorySpecifications {
             List<Predicate> predicates = new ArrayList<>();
 
             if (name != null && !name.isBlank()) {
-                String pattern = "%" + escapeLike(name.trim().toLowerCase()) + "%";
-                predicates.add(cb.like(cb.lower(root.get("name")), pattern, '\\'));
+                predicates.add(SpecificationUtils.likeIgnoreCase(cb, root.get("name"), name));
             }
             if (enable != null) {
                 predicates.add(cb.equal(root.get("enable"), enable));
@@ -33,9 +33,4 @@ public final class CategorySpecifications {
         };
     }
 
-    private static String escapeLike(String value) {
-        return value.replace("\\", "\\\\")
-                .replace("%", "\\%")
-                .replace("_", "\\_");
-    }
 }

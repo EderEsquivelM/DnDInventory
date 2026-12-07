@@ -6,8 +6,12 @@ import java.util.List;
 
 import org.springframework.data.jpa.domain.Specification;
 
+import com.luckyprogrammer.dnd_inventory_backend.entities.Category;
 import com.luckyprogrammer.dnd_inventory_backend.entities.Item;
+import com.luckyprogrammer.dnd_inventory_backend.utils.SpecificationUtils;
 
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
 
 public final class ItemSpecifications {
@@ -17,6 +21,7 @@ public final class ItemSpecifications {
 
     public static Specification<Item> withFilters(
             Boolean enable,
+            Boolean categoryEnable,
             String name,
             Long minPrice,
             Long maxPrice,
@@ -24,7 +29,7 @@ public final class ItemSpecifications {
             BigDecimal maxWeight,
             Long categoryId,
             Long itemClassId,
-            Class<? extends Item> itemSubtype) {
+            Class<? extends Item> subtype) {
 
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
@@ -32,39 +37,47 @@ public final class ItemSpecifications {
             if (enable != null) {
                 predicates.add(cb.equal(root.get("enable"), enable));
             }
-            if (name != null && !name.isBlank()) {
-                String pattern = "%" + escapeLike(name.trim().toLowerCase()) + "%";
-                predicates.add(cb.like(cb.lower(root.get("name")), pattern, '\\'));
+
+            if (categoryEnable != null || categoryId != null || itemClassId != null) {
+                Join<Item, Category> categoryJoin = root.join("category", JoinType.INNER);
+
+                if (categoryEnable != null) {
+                    predicates.add(cb.equal(categoryJoin.get("enable"), categoryEnable));
+                }
+                if (categoryId != null) {
+                    predicates.add(cb.equal(categoryJoin.get("id"), categoryId));
+                }
+                if (itemClassId != null) {
+                    predicates.add(cb.equal(categoryJoin.get("itemClass").get("id"), itemClassId));
+                }
             }
+
+            if (name != null && !name.isBlank()) {
+                predicates.add(SpecificationUtils.likeIgnoreCase(cb, root.get("name"), name));
+            }
+
             if (minPrice != null) {
                 predicates.add(cb.greaterThanOrEqualTo(root.get("price"), minPrice));
             }
+
             if (maxPrice != null) {
                 predicates.add(cb.lessThanOrEqualTo(root.get("price"), maxPrice));
             }
+
             if (minWeight != null) {
                 predicates.add(cb.greaterThanOrEqualTo(root.get("weight"), minWeight));
             }
+
             if (maxWeight != null) {
                 predicates.add(cb.lessThanOrEqualTo(root.get("weight"), maxWeight));
             }
-            if (categoryId != null) {
-                predicates.add(cb.equal(root.get("category").get("id"), categoryId));
-            }
-            if (itemClassId != null) {
-                predicates.add(cb.equal(root.get("category").get("itemClass").get("id"), itemClassId));
-            }
-            if (itemSubtype != null) {
-                predicates.add(cb.equal(root.type(), itemSubtype));
+
+            if (subtype != null) {
+                predicates.add(cb.equal(root.type(), subtype));
             }
 
             return cb.and(predicates.toArray(Predicate[]::new));
         };
     }
 
-    private static String escapeLike(String value) {
-        return value.replace("\\", "\\\\")
-                .replace("%", "\\%")
-                .replace("_", "\\_");
-    }
 }
